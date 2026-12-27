@@ -1,0 +1,36 @@
+name: Crea APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Scompatta il progetto
+        run: unzip -o progetto.zip
+      - name: Metti React dentro l'app
+        run: |
+          cd app/src/main/assets
+          for n in react react-dom; do
+            u=https://cdnjs.cloudflare.com/ajax/libs/$n/18.3.1/umd/$n.production.min.js
+            curl -fsSL "$u" -o $n.js
+            sed -i "s#$u#$n.js#g" index.html
+          done
+      - name: Compila
+        run: gradle assembleRelease --no-daemon
+      - name: Pubblica in Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk BBoy-Trainer.apk
+          gh release create "v$GITHUB_RUN_NUMBER" BBoy-Trainer.apk --title "B-Boy Trainer $GITHUB_RUN_NUMBER" --notes "APK pronto"
